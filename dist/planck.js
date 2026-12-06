@@ -134,7 +134,7 @@
   math.mod = mod;
   math.clamp = clamp;
   math.random = random;
-  var math_abs$9 = Math.abs;
+  var math_abs$a = Math.abs;
   var math_sqrt$5 = Math.sqrt;
   var math_max$8 = Math.max;
   var math_min$8 = Math.min;
@@ -418,7 +418,7 @@
         return Vec22.neo(-v3.x, -v3.y);
       };
       Vec22.abs = function(v3) {
-        return Vec22.neo(math_abs$9(v3.x), math_abs$9(v3.y));
+        return Vec22.neo(math_abs$a(v3.x), math_abs$a(v3.y));
       };
       Vec22.mid = function(v3, w) {
         return Vec22.neo((v3.x + w.x) * 0.5, (v3.y + w.y) * 0.5);
@@ -958,7 +958,7 @@
       return Pool2;
     })()
   );
-  var math_abs$8 = Math.abs;
+  var math_abs$9 = Math.abs;
   var math_max$6 = Math.max;
   var TreeNode = (
     /** @class */
@@ -1337,7 +1337,7 @@
           if (node.height <= 1) {
             continue;
           }
-          var balance = math_abs$8(node.child2.height - node.child1.height);
+          var balance = math_abs$9(node.child2.height - node.child1.height);
           maxBalance = math_max$6(maxBalance, balance);
         }
         this.iteratorPool.release(it);
@@ -1451,7 +1451,7 @@
           }
           var c2 = node.aabb.getCenter();
           var h = node.aabb.getExtents();
-          var separation = math_abs$8(Vec2.dot(v3, Vec2.sub(p1, c2))) - Vec2.dot(abs_v, h);
+          var separation = math_abs$9(Vec2.dot(v3, Vec2.sub(p1, c2))) - Vec2.dot(abs_v, h);
           if (separation > 0) {
             continue;
           }
@@ -3250,7 +3250,7 @@
         plusScaleVec2(output2.pointA, rA2, normal$4);
         minusScaleVec2(output2.pointB, rB2, normal$4);
       } else {
-        var p = subVec2(temp$5, output2.pointA, output2.pointB);
+        var p = combine2Vec2(temp$5, 0.5, output2.pointA, 0.5, output2.pointB);
         copyVec2(output2.pointA, p);
         copyVec2(output2.pointB, p);
         output2.distance = 0;
@@ -3754,7 +3754,7 @@
     output2.iterations = iter;
     return true;
   };
-  var math_abs$7 = Math.abs;
+  var math_abs$8 = Math.abs;
   var math_max$3 = Math.max;
   var TOIInput = (
     /** @class */
@@ -3902,7 +3902,7 @@
           ++rootIterCount;
           ++stats.toiRootIters;
           var s3 = separationFunction.evaluate(t);
-          if (math_abs$7(s3 - target) < tolerance) {
+          if (math_abs$8(s3 - target) < tolerance) {
             t2 = t;
             break;
           }
@@ -4089,7 +4089,7 @@
   var separationFunction = new SeparationFunction();
   TimeOfImpact.Input = TOIInput;
   TimeOfImpact.Output = TOIOutput;
-  var math_abs$6 = Math.abs;
+  var math_abs$7 = Math.abs;
   var math_sqrt$3 = Math.sqrt;
   var math_min$5 = Math.min;
   var TimeStep = (
@@ -4342,7 +4342,7 @@
           }
           var rotation2 = h * w;
           if (rotation2 * rotation2 > SettingsInternal.maxRotationSquared) {
-            var ratio = SettingsInternal.maxRotation / math_abs$6(rotation2);
+            var ratio = SettingsInternal.maxRotation / math_abs$7(rotation2);
             w *= ratio;
           }
           plusScaleVec2(c, h, v);
@@ -4633,7 +4633,7 @@
           }
           var rotation2 = h * w;
           if (rotation2 * rotation2 > SettingsInternal.maxRotationSquared) {
-            var ratio = SettingsInternal.maxRotation / math_abs$6(rotation2);
+            var ratio = SettingsInternal.maxRotation / math_abs$7(rotation2);
             w *= ratio;
           }
           plusScaleVec2(c, h, v);
@@ -5921,6 +5921,425 @@
       return Contact2;
     })()
   );
+  var math_max$1 = Math.max;
+  var math_min$3 = Math.min;
+  var math_abs$6 = Math.abs;
+  var temp$1 = vec2(0, 0);
+  var e$1 = vec2(0, 0);
+  var e1$1 = vec2(0, 0);
+  var e2$1 = vec2(0, 0);
+  var center = vec2(0, 0);
+  var s = vec2(0, 0);
+  var PolygonShape = (
+    /** @class */
+    (function(_super) {
+      __extends(PolygonShape2, _super);
+      function PolygonShape2(vertices) {
+        var _this = this;
+        if (!(_this instanceof PolygonShape2)) {
+          return new PolygonShape2(vertices);
+        }
+        _this = _super.call(this) || this;
+        _this.m_type = PolygonShape2.TYPE;
+        _this.m_radius = SettingsInternal.polygonRadius;
+        _this.m_centroid = Vec2.zero();
+        _this.m_vertices = [];
+        _this.m_normals = [];
+        _this.m_count = 0;
+        if (vertices && vertices.length) {
+          _this._set(vertices);
+        }
+        return _this;
+      }
+      PolygonShape2.prototype._serialize = function() {
+        return {
+          type: this.m_type,
+          vertices: this.m_vertices
+        };
+      };
+      PolygonShape2._deserialize = function(data, fixture, restore) {
+        var vertices = [];
+        if (data.vertices) {
+          for (var i = 0; i < data.vertices.length; i++) {
+            vertices.push(data.vertices[i]);
+          }
+        }
+        var shape = new PolygonShape2(vertices);
+        return shape;
+      };
+      PolygonShape2.prototype.getType = function() {
+        return this.m_type;
+      };
+      PolygonShape2.prototype.getRadius = function() {
+        return this.m_radius;
+      };
+      PolygonShape2.prototype._clone = function() {
+        var clone = new PolygonShape2();
+        clone.m_type = this.m_type;
+        clone.m_radius = this.m_radius;
+        clone.m_count = this.m_count;
+        clone.m_centroid.setVec2(this.m_centroid);
+        for (var i = 0; i < this.m_count; i++) {
+          clone.m_vertices.push(this.m_vertices[i].clone());
+        }
+        for (var i = 0; i < this.m_normals.length; i++) {
+          clone.m_normals.push(this.m_normals[i].clone());
+        }
+        return clone;
+      };
+      PolygonShape2.prototype.getChildCount = function() {
+        return 1;
+      };
+      PolygonShape2.prototype._reset = function() {
+        this._set(this.m_vertices);
+      };
+      PolygonShape2.prototype._set = function(vertices) {
+        if (vertices.length < 3) {
+          this._setAsBox(1, 1);
+          return;
+        }
+        var n2 = math_min$3(vertices.length, SettingsInternal.maxPolygonVertices);
+        var ps = [];
+        for (var i = 0; i < n2; ++i) {
+          var v3 = vertices[i];
+          var unique = true;
+          for (var j = 0; j < ps.length; ++j) {
+            if (Vec2.distanceSquared(v3, ps[j]) < 0.25 * SettingsInternal.linearSlopSquared) {
+              unique = false;
+              break;
+            }
+          }
+          if (unique) {
+            ps.push(Vec2.clone(v3));
+          }
+        }
+        n2 = ps.length;
+        if (n2 < 3) {
+          this._setAsBox(1, 1);
+          return;
+        }
+        var i0 = 0;
+        var x0 = ps[0].x;
+        for (var i = 1; i < n2; ++i) {
+          var x2 = ps[i].x;
+          if (x2 > x0 || x2 === x0 && ps[i].y < ps[i0].y) {
+            i0 = i;
+            x0 = x2;
+          }
+        }
+        var hull = [];
+        var m = 0;
+        var ih = i0;
+        while (true) {
+          hull[m] = ih;
+          var ie2 = 0;
+          for (var j = 1; j < n2; ++j) {
+            if (ie2 === ih) {
+              ie2 = j;
+              continue;
+            }
+            var r = Vec2.sub(ps[ie2], ps[hull[m]]);
+            var v3 = Vec2.sub(ps[j], ps[hull[m]]);
+            var c2 = Vec2.crossVec2Vec2(r, v3);
+            var tolerance = EPSILON * r.length() * v3.length();
+            if (c2 < -tolerance) {
+              ie2 = j;
+            }
+            if (math_abs$6(c2) <= tolerance && v3.lengthSquared() > r.lengthSquared()) {
+              ie2 = j;
+            }
+          }
+          ++m;
+          ih = ie2;
+          if (ie2 === i0) {
+            break;
+          }
+        }
+        if (m < 3) {
+          this._setAsBox(1, 1);
+          return;
+        }
+        this.m_count = m;
+        this.m_vertices = [];
+        for (var i = 0; i < m; ++i) {
+          this.m_vertices[i] = ps[hull[i]];
+        }
+        for (var i = 0; i < m; ++i) {
+          var i1 = i;
+          var i2 = i + 1 < m ? i + 1 : 0;
+          var edge = Vec2.sub(this.m_vertices[i2], this.m_vertices[i1]);
+          this.m_normals[i] = Vec2.crossVec2Num(edge, 1);
+          this.m_normals[i].normalize();
+        }
+        this.m_centroid = computeCentroid(this.m_vertices, m);
+      };
+      PolygonShape2.prototype._setAsBox = function(hx, hy, center2, angle) {
+        this.m_vertices[0] = Vec2.neo(hx, -hy);
+        this.m_vertices[1] = Vec2.neo(hx, hy);
+        this.m_vertices[2] = Vec2.neo(-hx, hy);
+        this.m_vertices[3] = Vec2.neo(-hx, -hy);
+        this.m_normals[0] = Vec2.neo(1, 0);
+        this.m_normals[1] = Vec2.neo(0, 1);
+        this.m_normals[2] = Vec2.neo(-1, 0);
+        this.m_normals[3] = Vec2.neo(0, -1);
+        this.m_count = 4;
+        if (center2 && Vec2.isValid(center2)) {
+          angle = angle || 0;
+          copyVec2(this.m_centroid, center2);
+          var xf2 = Transform.identity();
+          xf2.p.setVec2(center2);
+          xf2.q.setAngle(angle);
+          for (var i = 0; i < this.m_count; ++i) {
+            this.m_vertices[i] = Transform.mulVec2(xf2, this.m_vertices[i]);
+            this.m_normals[i] = Rot.mulVec2(xf2.q, this.m_normals[i]);
+          }
+        }
+      };
+      PolygonShape2.prototype.testPoint = function(xf2, p) {
+        var pLocal = detransformVec2(temp$1, xf2, p);
+        for (var i = 0; i < this.m_count; ++i) {
+          var dot = dotVec2(this.m_normals[i], pLocal) - dotVec2(this.m_normals[i], this.m_vertices[i]);
+          if (dot > 0) {
+            return false;
+          }
+        }
+        return true;
+      };
+      PolygonShape2.prototype.rayCast = function(output2, input2, xf2, childIndex) {
+        var p1 = Rot.mulTVec2(xf2.q, Vec2.sub(input2.p1, xf2.p));
+        var p2 = Rot.mulTVec2(xf2.q, Vec2.sub(input2.p2, xf2.p));
+        var d2 = Vec2.sub(p2, p1);
+        var lower = 0;
+        var upper = input2.maxFraction;
+        var index = -1;
+        for (var i = 0; i < this.m_count; ++i) {
+          var numerator = Vec2.dot(this.m_normals[i], Vec2.sub(this.m_vertices[i], p1));
+          var denominator = Vec2.dot(this.m_normals[i], d2);
+          if (denominator == 0) {
+            if (numerator < 0) {
+              return false;
+            }
+          } else {
+            if (denominator < 0 && numerator < lower * denominator) {
+              lower = numerator / denominator;
+              index = i;
+            } else if (denominator > 0 && numerator < upper * denominator) {
+              upper = numerator / denominator;
+            }
+          }
+          if (upper < lower) {
+            return false;
+          }
+        }
+        if (index >= 0) {
+          output2.fraction = lower;
+          output2.normal = Rot.mulVec2(xf2.q, this.m_normals[index]);
+          return true;
+        }
+        return false;
+      };
+      PolygonShape2.prototype.computeAABB = function(aabb, xf2, childIndex) {
+        var minX = Infinity;
+        var minY = Infinity;
+        var maxX = -Infinity;
+        var maxY = -Infinity;
+        for (var i = 0; i < this.m_count; ++i) {
+          var v3 = transformVec2(temp$1, xf2, this.m_vertices[i]);
+          minX = math_min$3(minX, v3.x);
+          maxX = math_max$1(maxX, v3.x);
+          minY = math_min$3(minY, v3.y);
+          maxY = math_max$1(maxY, v3.y);
+        }
+        setVec2(aabb.lowerBound, minX - this.m_radius, minY - this.m_radius);
+        setVec2(aabb.upperBound, maxX + this.m_radius, maxY + this.m_radius);
+      };
+      PolygonShape2.prototype.computeMass = function(massData, density) {
+        zeroVec2(center);
+        var area = 0;
+        var I = 0;
+        zeroVec2(s);
+        for (var i = 0; i < this.m_count; ++i) {
+          plusVec2(s, this.m_vertices[i]);
+        }
+        scaleVec2(s, 1 / this.m_count, s);
+        var k_inv3 = 1 / 3;
+        for (var i = 0; i < this.m_count; ++i) {
+          subVec2(e1$1, this.m_vertices[i], s);
+          if (i + 1 < this.m_count) {
+            subVec2(e2$1, this.m_vertices[i + 1], s);
+          } else {
+            subVec2(e2$1, this.m_vertices[0], s);
+          }
+          var D = crossVec2Vec2(e1$1, e2$1);
+          var triangleArea = 0.5 * D;
+          area += triangleArea;
+          combine2Vec2(temp$1, triangleArea * k_inv3, e1$1, triangleArea * k_inv3, e2$1);
+          plusVec2(center, temp$1);
+          var ex1 = e1$1.x;
+          var ey1 = e1$1.y;
+          var ex2 = e2$1.x;
+          var ey2 = e2$1.y;
+          var intx2 = ex1 * ex1 + ex2 * ex1 + ex2 * ex2;
+          var inty2 = ey1 * ey1 + ey2 * ey1 + ey2 * ey2;
+          I += 0.25 * k_inv3 * D * (intx2 + inty2);
+        }
+        massData.mass = density * area;
+        scaleVec2(center, 1 / area, center);
+        addVec2(massData.center, center, s);
+        massData.I = density * I;
+        massData.I += massData.mass * (dotVec2(massData.center, massData.center) - dotVec2(center, center));
+      };
+      PolygonShape2.prototype.validate = function() {
+        for (var i = 0; i < this.m_count; ++i) {
+          var i1 = i;
+          var i2 = i < this.m_count - 1 ? i1 + 1 : 0;
+          var p = this.m_vertices[i1];
+          subVec2(e$1, this.m_vertices[i2], p);
+          for (var j = 0; j < this.m_count; ++j) {
+            if (j == i1 || j == i2) {
+              continue;
+            }
+            var c2 = crossVec2Vec2(e$1, subVec2(temp$1, this.m_vertices[j], p));
+            if (c2 < 0) {
+              return false;
+            }
+          }
+        }
+        return true;
+      };
+      PolygonShape2.prototype.computeDistanceProxy = function(proxy) {
+        for (var i = 0; i < this.m_count; ++i) {
+          proxy.m_vertices[i] = this.m_vertices[i];
+        }
+        proxy.m_vertices.length = this.m_count;
+        proxy.m_count = this.m_count;
+        proxy.m_radius = this.m_radius;
+      };
+      PolygonShape2.TYPE = "polygon";
+      return PolygonShape2;
+    })(Shape)
+  );
+  function computeCentroid(vs, count) {
+    var c2 = Vec2.zero();
+    var area = 0;
+    var pRef = Vec2.zero();
+    var i;
+    var inv3 = 1 / 3;
+    for (var i = 0; i < count; ++i) {
+      var p1 = pRef;
+      var p2 = vs[i];
+      var p3 = i + 1 < count ? vs[i + 1] : vs[0];
+      var e1_1 = Vec2.sub(p2, p1);
+      var e2_1 = Vec2.sub(p3, p1);
+      var D = Vec2.crossVec2Vec2(e1_1, e2_1);
+      var triangleArea = 0.5 * D;
+      area += triangleArea;
+      combine3Vec2(temp$1, 1, p1, 1, p2, 1, p3);
+      plusScaleVec2(c2, triangleArea * inv3, temp$1);
+    }
+    c2.mul(1 / area);
+    return c2;
+  }
+  var BoxShape = (
+    /** @class */
+    (function(_super) {
+      __extends(BoxShape2, _super);
+      function BoxShape2(halfWidth, halfHeight, center2, angle) {
+        var _this = this;
+        if (!(_this instanceof BoxShape2)) {
+          return new BoxShape2(halfWidth, halfHeight, center2, angle);
+        }
+        _this = _super.call(this) || this;
+        _this._setAsBox(halfWidth, halfHeight, center2, angle);
+        return _this;
+      }
+      BoxShape2.TYPE = "polygon";
+      return BoxShape2;
+    })(PolygonShape)
+  );
+  var DragPadDefDefault = {
+    center: Vec2.zero(),
+    halfWidth: 3,
+    halfHeight: 0.2,
+    coefficient: 0.8,
+    captureHeight: 0.5,
+    friction: 0,
+    restitution: 0
+  };
+  var DragPad = (
+    /** @class */
+    (function() {
+      function DragPad2(world, def, body) {
+        if (def === void 0) {
+          def = {};
+        }
+        var _a2, _b, _c, _d, _e, _f, _g;
+        this.center = Vec2.clone((_a2 = def.center) !== null && _a2 !== void 0 ? _a2 : DragPadDefDefault.center);
+        this.halfWidth = (_b = def.halfWidth) !== null && _b !== void 0 ? _b : DragPadDefDefault.halfWidth;
+        this.halfHeight = (_c = def.halfHeight) !== null && _c !== void 0 ? _c : DragPadDefDefault.halfHeight;
+        this.coefficient = (_d = def.coefficient) !== null && _d !== void 0 ? _d : DragPadDefDefault.coefficient;
+        this.captureHeight = (_e = def.captureHeight) !== null && _e !== void 0 ? _e : DragPadDefDefault.captureHeight;
+        if (body) {
+          this.body = body;
+        } else {
+          this.body = world.createBody({ position: Vec2.clone(this.center) });
+          this.body.createFixture(new BoxShape(this.halfWidth, this.halfHeight), {
+            friction: (_f = def.friction) !== null && _f !== void 0 ? _f : DragPadDefDefault.friction,
+            restitution: (_g = def.restitution) !== null && _g !== void 0 ? _g : DragPadDefDefault.restitution
+          });
+        }
+        world._addDragPad(this);
+      }
+      DragPad2.prototype.getLowerX = function() {
+        return this.center.x - this.halfWidth;
+      };
+      DragPad2.prototype.getUpperX = function() {
+        return this.center.x + this.halfWidth;
+      };
+      DragPad2.prototype.getUpperY = function() {
+        return this.center.y + this.halfHeight + this.captureHeight;
+      };
+      DragPad2.prototype.contains = function(point2) {
+        return point2.y < this.getUpperY() && point2.x > this.getLowerX() && point2.x < this.getUpperX();
+      };
+      DragPad2.prototype.apply = function() {
+        if (this.coefficient === 0) {
+          return;
+        }
+        var world = this.body.getWorld();
+        for (var body = world.getBodyList(); body; body = body.getNext()) {
+          if (!body.isDynamic()) {
+            continue;
+          }
+          var point2 = body.getWorldCenter();
+          if (this.contains(point2)) {
+            var vx = body.getLinearVelocity().x;
+            body.applyForceToCenter(new Vec2(-this.coefficient * vx, 0), true);
+          }
+        }
+      };
+      DragPad2.prototype.destroy = function() {
+        this.body.getWorld().destroyDragPad(this);
+      };
+      DragPad2.prototype._serialize = function() {
+        return {
+          type: DragPad2.TYPE,
+          body: this.body,
+          center: this.center,
+          halfWidth: this.halfWidth,
+          halfHeight: this.halfHeight,
+          coefficient: this.coefficient,
+          captureHeight: this.captureHeight
+        };
+      };
+      DragPad2._deserialize = function(data, world, restore) {
+        var body = restore(null, data.body, world);
+        return new DragPad2(world, data, body);
+      };
+      DragPad2.TYPE = "drag-pad";
+      return DragPad2;
+    })()
+  );
   var DEFAULTS$b = {
     gravity: Vec2.zero(),
     allowSleep: true,
@@ -5967,6 +6386,8 @@
         this.m_positionIterations = def.positionIterations;
         this.m_t = 0;
         this.m_step_callback = [];
+        this.m_dragPadList = [];
+        this.m_dragPadCount = 0;
       }
       World2.prototype._serialize = function() {
         var bodies = [];
@@ -5979,11 +6400,19 @@
             joints.push(j);
           }
         }
-        return {
+        var data = {
           gravity: this.m_gravity,
           bodies,
           joints
         };
+        if (this.m_dragPadList.length > 0) {
+          var dragPads = [];
+          for (var i = 0; i < this.m_dragPadList.length; i++) {
+            dragPads.push(this.m_dragPadList[i]);
+          }
+          data.dragPads = dragPads;
+        }
+        return data;
       };
       World2._deserialize = function(data, context, restore) {
         if (!data) {
@@ -5998,6 +6427,11 @@
         if (data.joints) {
           for (var i = data.joints.length - 1; i >= 0; i--) {
             world.createJoint(restore(Joint, data.joints[i], world));
+          }
+        }
+        if (data.dragPads) {
+          for (var i = data.dragPads.length - 1; i >= 0; i--) {
+            restore(DragPad, data.dragPads[i], world);
           }
         }
         return world;
@@ -6219,6 +6653,12 @@
           this.m_bodyList = b2.m_next;
         }
         b2.m_destroyed = true;
+        for (var i = this.m_dragPadList.length - 1; i >= 0; i--) {
+          if (this.m_dragPadList[i].body === b2) {
+            this.m_dragPadList.splice(i, 1);
+          }
+        }
+        this.m_dragPadCount = this.m_dragPadList.length;
         --this.m_bodyCount;
         this.publish("remove-body", b2);
         return true;
@@ -6309,8 +6749,32 @@
         }
         this.publish("remove-joint", joint);
       };
+      World2.prototype.createDragPad = function(def) {
+        if (def === void 0) {
+          def = {};
+        }
+        return new DragPad(this, def);
+      };
+      World2.prototype.destroyDragPad = function(pad) {
+        var index = this.m_dragPadList.indexOf(pad);
+        if (index >= 0) {
+          this.m_dragPadList.splice(index, 1);
+          this.m_dragPadCount = this.m_dragPadList.length;
+        }
+        this.destroyBody(pad.body);
+      };
+      World2.prototype._addDragPad = function(pad) {
+        this.m_dragPadList.push(pad);
+        this.m_dragPadCount = this.m_dragPadList.length;
+      };
+      World2.prototype.getDragPadList = function() {
+        return this.m_dragPadList.slice();
+      };
       World2.prototype.step = function(timeStep, velocityIterations, positionIterations) {
         this.publish("pre-step", timeStep);
+        for (var i = 0; i < this.m_dragPadList.length; i++) {
+          this.m_dragPadList[i].apply();
+        }
         if ((velocityIterations | 0) !== velocityIterations) {
           velocityIterations = 0;
         }
@@ -6991,323 +7455,6 @@
       return ChainShape2;
     })(Shape)
   );
-  var math_max$1 = Math.max;
-  var math_min$3 = Math.min;
-  var temp$1 = vec2(0, 0);
-  var e$1 = vec2(0, 0);
-  var e1$1 = vec2(0, 0);
-  var e2$1 = vec2(0, 0);
-  var center = vec2(0, 0);
-  var s = vec2(0, 0);
-  var PolygonShape = (
-    /** @class */
-    (function(_super) {
-      __extends(PolygonShape2, _super);
-      function PolygonShape2(vertices) {
-        var _this = this;
-        if (!(_this instanceof PolygonShape2)) {
-          return new PolygonShape2(vertices);
-        }
-        _this = _super.call(this) || this;
-        _this.m_type = PolygonShape2.TYPE;
-        _this.m_radius = SettingsInternal.polygonRadius;
-        _this.m_centroid = Vec2.zero();
-        _this.m_vertices = [];
-        _this.m_normals = [];
-        _this.m_count = 0;
-        if (vertices && vertices.length) {
-          _this._set(vertices);
-        }
-        return _this;
-      }
-      PolygonShape2.prototype._serialize = function() {
-        return {
-          type: this.m_type,
-          vertices: this.m_vertices
-        };
-      };
-      PolygonShape2._deserialize = function(data, fixture, restore) {
-        var vertices = [];
-        if (data.vertices) {
-          for (var i = 0; i < data.vertices.length; i++) {
-            vertices.push(data.vertices[i]);
-          }
-        }
-        var shape = new PolygonShape2(vertices);
-        return shape;
-      };
-      PolygonShape2.prototype.getType = function() {
-        return this.m_type;
-      };
-      PolygonShape2.prototype.getRadius = function() {
-        return this.m_radius;
-      };
-      PolygonShape2.prototype._clone = function() {
-        var clone = new PolygonShape2();
-        clone.m_type = this.m_type;
-        clone.m_radius = this.m_radius;
-        clone.m_count = this.m_count;
-        clone.m_centroid.setVec2(this.m_centroid);
-        for (var i = 0; i < this.m_count; i++) {
-          clone.m_vertices.push(this.m_vertices[i].clone());
-        }
-        for (var i = 0; i < this.m_normals.length; i++) {
-          clone.m_normals.push(this.m_normals[i].clone());
-        }
-        return clone;
-      };
-      PolygonShape2.prototype.getChildCount = function() {
-        return 1;
-      };
-      PolygonShape2.prototype._reset = function() {
-        this._set(this.m_vertices);
-      };
-      PolygonShape2.prototype._set = function(vertices) {
-        if (vertices.length < 3) {
-          this._setAsBox(1, 1);
-          return;
-        }
-        var n2 = math_min$3(vertices.length, SettingsInternal.maxPolygonVertices);
-        var ps = [];
-        for (var i = 0; i < n2; ++i) {
-          var v3 = vertices[i];
-          var unique = true;
-          for (var j = 0; j < ps.length; ++j) {
-            if (Vec2.distanceSquared(v3, ps[j]) < 0.25 * SettingsInternal.linearSlopSquared) {
-              unique = false;
-              break;
-            }
-          }
-          if (unique) {
-            ps.push(Vec2.clone(v3));
-          }
-        }
-        n2 = ps.length;
-        if (n2 < 3) {
-          this._setAsBox(1, 1);
-          return;
-        }
-        var i0 = 0;
-        var x0 = ps[0].x;
-        for (var i = 1; i < n2; ++i) {
-          var x2 = ps[i].x;
-          if (x2 > x0 || x2 === x0 && ps[i].y < ps[i0].y) {
-            i0 = i;
-            x0 = x2;
-          }
-        }
-        var hull = [];
-        var m = 0;
-        var ih = i0;
-        while (true) {
-          hull[m] = ih;
-          var ie2 = 0;
-          for (var j = 1; j < n2; ++j) {
-            if (ie2 === ih) {
-              ie2 = j;
-              continue;
-            }
-            var r = Vec2.sub(ps[ie2], ps[hull[m]]);
-            var v3 = Vec2.sub(ps[j], ps[hull[m]]);
-            var c2 = Vec2.crossVec2Vec2(r, v3);
-            if (c2 < 0) {
-              ie2 = j;
-            }
-            if (c2 === 0 && v3.lengthSquared() > r.lengthSquared()) {
-              ie2 = j;
-            }
-          }
-          ++m;
-          ih = ie2;
-          if (ie2 === i0) {
-            break;
-          }
-        }
-        if (m < 3) {
-          this._setAsBox(1, 1);
-          return;
-        }
-        this.m_count = m;
-        this.m_vertices = [];
-        for (var i = 0; i < m; ++i) {
-          this.m_vertices[i] = ps[hull[i]];
-        }
-        for (var i = 0; i < m; ++i) {
-          var i1 = i;
-          var i2 = i + 1 < m ? i + 1 : 0;
-          var edge = Vec2.sub(this.m_vertices[i2], this.m_vertices[i1]);
-          this.m_normals[i] = Vec2.crossVec2Num(edge, 1);
-          this.m_normals[i].normalize();
-        }
-        this.m_centroid = computeCentroid(this.m_vertices, m);
-      };
-      PolygonShape2.prototype._setAsBox = function(hx, hy, center2, angle) {
-        this.m_vertices[0] = Vec2.neo(hx, -hy);
-        this.m_vertices[1] = Vec2.neo(hx, hy);
-        this.m_vertices[2] = Vec2.neo(-hx, hy);
-        this.m_vertices[3] = Vec2.neo(-hx, -hy);
-        this.m_normals[0] = Vec2.neo(1, 0);
-        this.m_normals[1] = Vec2.neo(0, 1);
-        this.m_normals[2] = Vec2.neo(-1, 0);
-        this.m_normals[3] = Vec2.neo(0, -1);
-        this.m_count = 4;
-        if (center2 && Vec2.isValid(center2)) {
-          angle = angle || 0;
-          copyVec2(this.m_centroid, center2);
-          var xf2 = Transform.identity();
-          xf2.p.setVec2(center2);
-          xf2.q.setAngle(angle);
-          for (var i = 0; i < this.m_count; ++i) {
-            this.m_vertices[i] = Transform.mulVec2(xf2, this.m_vertices[i]);
-            this.m_normals[i] = Rot.mulVec2(xf2.q, this.m_normals[i]);
-          }
-        }
-      };
-      PolygonShape2.prototype.testPoint = function(xf2, p) {
-        var pLocal = detransformVec2(temp$1, xf2, p);
-        for (var i = 0; i < this.m_count; ++i) {
-          var dot = dotVec2(this.m_normals[i], pLocal) - dotVec2(this.m_normals[i], this.m_vertices[i]);
-          if (dot > 0) {
-            return false;
-          }
-        }
-        return true;
-      };
-      PolygonShape2.prototype.rayCast = function(output2, input2, xf2, childIndex) {
-        var p1 = Rot.mulTVec2(xf2.q, Vec2.sub(input2.p1, xf2.p));
-        var p2 = Rot.mulTVec2(xf2.q, Vec2.sub(input2.p2, xf2.p));
-        var d2 = Vec2.sub(p2, p1);
-        var lower = 0;
-        var upper = input2.maxFraction;
-        var index = -1;
-        for (var i = 0; i < this.m_count; ++i) {
-          var numerator = Vec2.dot(this.m_normals[i], Vec2.sub(this.m_vertices[i], p1));
-          var denominator = Vec2.dot(this.m_normals[i], d2);
-          if (denominator == 0) {
-            if (numerator < 0) {
-              return false;
-            }
-          } else {
-            if (denominator < 0 && numerator < lower * denominator) {
-              lower = numerator / denominator;
-              index = i;
-            } else if (denominator > 0 && numerator < upper * denominator) {
-              upper = numerator / denominator;
-            }
-          }
-          if (upper < lower) {
-            return false;
-          }
-        }
-        if (index >= 0) {
-          output2.fraction = lower;
-          output2.normal = Rot.mulVec2(xf2.q, this.m_normals[index]);
-          return true;
-        }
-        return false;
-      };
-      PolygonShape2.prototype.computeAABB = function(aabb, xf2, childIndex) {
-        var minX = Infinity;
-        var minY = Infinity;
-        var maxX = -Infinity;
-        var maxY = -Infinity;
-        for (var i = 0; i < this.m_count; ++i) {
-          var v3 = transformVec2(temp$1, xf2, this.m_vertices[i]);
-          minX = math_min$3(minX, v3.x);
-          maxX = math_max$1(maxX, v3.x);
-          minY = math_min$3(minY, v3.y);
-          maxY = math_max$1(maxY, v3.y);
-        }
-        setVec2(aabb.lowerBound, minX - this.m_radius, minY - this.m_radius);
-        setVec2(aabb.upperBound, maxX + this.m_radius, maxY + this.m_radius);
-      };
-      PolygonShape2.prototype.computeMass = function(massData, density) {
-        zeroVec2(center);
-        var area = 0;
-        var I = 0;
-        zeroVec2(s);
-        for (var i = 0; i < this.m_count; ++i) {
-          plusVec2(s, this.m_vertices[i]);
-        }
-        scaleVec2(s, 1 / this.m_count, s);
-        var k_inv3 = 1 / 3;
-        for (var i = 0; i < this.m_count; ++i) {
-          subVec2(e1$1, this.m_vertices[i], s);
-          if (i + 1 < this.m_count) {
-            subVec2(e2$1, this.m_vertices[i + 1], s);
-          } else {
-            subVec2(e2$1, this.m_vertices[0], s);
-          }
-          var D = crossVec2Vec2(e1$1, e2$1);
-          var triangleArea = 0.5 * D;
-          area += triangleArea;
-          combine2Vec2(temp$1, triangleArea * k_inv3, e1$1, triangleArea * k_inv3, e2$1);
-          plusVec2(center, temp$1);
-          var ex1 = e1$1.x;
-          var ey1 = e1$1.y;
-          var ex2 = e2$1.x;
-          var ey2 = e2$1.y;
-          var intx2 = ex1 * ex1 + ex2 * ex1 + ex2 * ex2;
-          var inty2 = ey1 * ey1 + ey2 * ey1 + ey2 * ey2;
-          I += 0.25 * k_inv3 * D * (intx2 + inty2);
-        }
-        massData.mass = density * area;
-        scaleVec2(center, 1 / area, center);
-        addVec2(massData.center, center, s);
-        massData.I = density * I;
-        massData.I += massData.mass * (dotVec2(massData.center, massData.center) - dotVec2(center, center));
-      };
-      PolygonShape2.prototype.validate = function() {
-        for (var i = 0; i < this.m_count; ++i) {
-          var i1 = i;
-          var i2 = i < this.m_count - 1 ? i1 + 1 : 0;
-          var p = this.m_vertices[i1];
-          subVec2(e$1, this.m_vertices[i2], p);
-          for (var j = 0; j < this.m_count; ++j) {
-            if (j == i1 || j == i2) {
-              continue;
-            }
-            var c2 = crossVec2Vec2(e$1, subVec2(temp$1, this.m_vertices[j], p));
-            if (c2 < 0) {
-              return false;
-            }
-          }
-        }
-        return true;
-      };
-      PolygonShape2.prototype.computeDistanceProxy = function(proxy) {
-        for (var i = 0; i < this.m_count; ++i) {
-          proxy.m_vertices[i] = this.m_vertices[i];
-        }
-        proxy.m_vertices.length = this.m_count;
-        proxy.m_count = this.m_count;
-        proxy.m_radius = this.m_radius;
-      };
-      PolygonShape2.TYPE = "polygon";
-      return PolygonShape2;
-    })(Shape)
-  );
-  function computeCentroid(vs, count) {
-    var c2 = Vec2.zero();
-    var area = 0;
-    var pRef = Vec2.zero();
-    var i;
-    var inv3 = 1 / 3;
-    for (var i = 0; i < count; ++i) {
-      var p1 = pRef;
-      var p2 = vs[i];
-      var p3 = i + 1 < count ? vs[i + 1] : vs[0];
-      var e1_1 = Vec2.sub(p2, p1);
-      var e2_1 = Vec2.sub(p3, p1);
-      var D = Vec2.crossVec2Vec2(e1_1, e2_1);
-      var triangleArea = 0.5 * D;
-      area += triangleArea;
-      combine3Vec2(temp$1, 1, p1, 1, p2, 1, p3);
-      plusScaleVec2(c2, triangleArea * inv3, temp$1);
-    }
-    c2.mul(1 / area);
-    return c2;
-  }
   var math_sqrt = Math.sqrt;
   var math_PI$4 = Math.PI;
   var temp = vec2(0, 0);
@@ -10702,7 +10849,8 @@
     "Body": Body,
     "Joint": Joint,
     "Fixture": Fixture,
-    "Shape": Shape
+    "Shape": Shape,
+    "DragPad": DragPad
   };
   var DESERIALIZE_BY_REF_TYPE = {
     "Vec2": Vec2,
@@ -10711,10 +10859,11 @@
     "Body": Body,
     "Joint": Joint,
     "Fixture": Fixture,
-    "Shape": Shape
+    "Shape": Shape,
+    "DragPad": DragPad
   };
   var DESERIALIZE_BY_TYPE_FIELD = (_a = {}, _a[Body.STATIC] = Body, _a[Body.DYNAMIC] = Body, _a[Body.KINEMATIC] = Body, _a[ChainShape.TYPE] = ChainShape, // [BoxShape.TYPE]: BoxShape,
-  _a[PolygonShape.TYPE] = PolygonShape, _a[EdgeShape.TYPE] = EdgeShape, _a[CircleShape.TYPE] = CircleShape, _a[DistanceJoint.TYPE] = DistanceJoint, _a[FrictionJoint.TYPE] = FrictionJoint, _a[GearJoint.TYPE] = GearJoint, _a[MotorJoint.TYPE] = MotorJoint, _a[MouseJoint.TYPE] = MouseJoint, _a[PrismaticJoint.TYPE] = PrismaticJoint, _a[PulleyJoint.TYPE] = PulleyJoint, _a[RevoluteJoint.TYPE] = RevoluteJoint, _a[RopeJoint.TYPE] = RopeJoint, _a[WeldJoint.TYPE] = WeldJoint, _a[WheelJoint.TYPE] = WheelJoint, _a);
+  _a[PolygonShape.TYPE] = PolygonShape, _a[EdgeShape.TYPE] = EdgeShape, _a[CircleShape.TYPE] = CircleShape, _a[DistanceJoint.TYPE] = DistanceJoint, _a[FrictionJoint.TYPE] = FrictionJoint, _a[GearJoint.TYPE] = GearJoint, _a[MotorJoint.TYPE] = MotorJoint, _a[MouseJoint.TYPE] = MouseJoint, _a[PrismaticJoint.TYPE] = PrismaticJoint, _a[PulleyJoint.TYPE] = PulleyJoint, _a[RevoluteJoint.TYPE] = RevoluteJoint, _a[RopeJoint.TYPE] = RopeJoint, _a[WeldJoint.TYPE] = WeldJoint, _a[WheelJoint.TYPE] = WheelJoint, _a[DragPad.TYPE] = DragPad, _a);
   var DEFAULT_OPTIONS = {
     rootClass: World,
     preSerialize: function(obj) {
@@ -10886,23 +11035,6 @@
       return testbed2;
     }
   }
-  var BoxShape = (
-    /** @class */
-    (function(_super) {
-      __extends(BoxShape2, _super);
-      function BoxShape2(halfWidth, halfHeight, center2, angle) {
-        var _this = this;
-        if (!(_this instanceof BoxShape2)) {
-          return new BoxShape2(halfWidth, halfHeight, center2, angle);
-        }
-        _this = _super.call(this) || this;
-        _this._setAsBox(halfWidth, halfHeight, center2, angle);
-        return _this;
-      }
-      BoxShape2.TYPE = "polygon";
-      return BoxShape2;
-    })(PolygonShape)
-  );
   Contact.addType(CircleShape.TYPE, CircleShape.TYPE, CircleCircleContact);
   function CircleCircleContact(manifold, xfA2, fixtureA, indexA, xfB2, fixtureB, indexB) {
     CollideCircles(manifold, fixtureA.getShape(), xfA2, fixtureB.getShape(), xfB2);
@@ -11754,6 +11886,8 @@
     DistanceJoint,
     DistanceOutput,
     DistanceProxy,
+    DragPad,
+    DragPadDefDefault,
     DynamicTree,
     Edge: EdgeShape,
     EdgeShape,
@@ -11844,6 +11978,8 @@
   exports2.DistanceJoint = DistanceJoint;
   exports2.DistanceOutput = DistanceOutput;
   exports2.DistanceProxy = DistanceProxy;
+  exports2.DragPad = DragPad;
+  exports2.DragPadDefDefault = DragPadDefDefault;
   exports2.DynamicTree = DynamicTree;
   exports2.Edge = EdgeShape;
   exports2.EdgeShape = EdgeShape;

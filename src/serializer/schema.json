@@ -7,7 +7,8 @@
       { "$ref": "#Body" },
       { "$ref": "#Fixture" },
       { "$ref": "#Shape" },
-      { "$ref": "#Joint" }
+      { "$ref": "#Joint" },
+      { "$ref": "#DragPad" }
     ]
   },
   "definitions": {
@@ -18,7 +19,7 @@
       "required": ["refIndex", "refType"],
       "properties": {
         "refIndex": { "type": "number" },
-        "refType": { "type": "string", "enum": ["World", "Body", "Fixture", "Shape", "Joint"] }
+        "refType": { "type": "string", "enum": ["World", "Body", "Fixture", "Shape", "Joint", "DragPad"] }
       }
     },
     "World": {
@@ -32,6 +33,10 @@
           "items": { "$ref": "#Ref" }
         },
         "joints": {
+          "type": "array",
+          "items": { "$ref": "#Ref" }
+        },
+        "dragPads": {
           "type": "array",
           "items": { "$ref": "#Ref" }
         }
@@ -153,6 +158,21 @@
         "impulse": { "type": "number" },
         "gamma": { "type": "number" },
         "bias": { "type": "number" }
+      }
+    },
+    "DragPad": {
+      "$id": "#DragPad",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "body"],
+      "properties": {
+        "type": { "type": "string", "enum": ["drag-pad"] },
+        "body": { "$ref": "#Ref" },
+        "center": { "$ref": "#Vec2" },
+        "halfWidth": { "type": "number" },
+        "halfHeight": { "type": "number" },
+        "coefficient": { "type": "number" },
+        "captureHeight": { "type": "number" }
       }
     },
     "Vec2": {

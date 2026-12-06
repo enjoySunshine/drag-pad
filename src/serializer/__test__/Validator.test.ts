@@ -52,4 +52,43 @@ describe("Serializer", function () {
     console.log(valid || validate.errors);
     expect(valid).be.true;
   });
+
+  it("produces valid schema for a drag pad scene and its cargo", function () {
+    var world = new World({ gravity: new Vec2(0, -10) });
+
+    // the drag pad at the origin, and the plain platform beside it
+    world.createDragPad({
+      center: { x: 0, y: 0 },
+      halfWidth: 3,
+      halfHeight: 0.2,
+      captureHeight: 0.5,
+      coefficient: 0.8,
+    });
+    var flat = world.createBody({ position: new Vec2(12, 0) });
+    flat.createFixture(new BoxShape(8, 0.2), { friction: 0, restitution: 0 });
+
+    // two cargo boxes, stepped far enough that the first is well into the pad
+    for (var x of [-1.5, 8]) {
+      var cargo = world.createBody({
+        type: "dynamic",
+        position: new Vec2(x, 1),
+        linearVelocity: new Vec2(4, 0),
+      });
+      cargo.createFixture(new BoxShape(0.3, 0.3), { density: 1, friction: 0, restitution: 0 });
+    }
+    for (var i = 0; i < 40; i++) {
+      world.step(1 / 60);
+    }
+
+    var json = Serializer.toJson(world);
+
+    var valid = validate(json);
+    console.log(valid || validate.errors);
+    expect(valid).be.true;
+
+    // the work order round-trips, and its pads come back with it
+    var world2 = Serializer.fromJson(json);
+    expect(world2.getDragPadList().length).equal(1);
+    expect(Serializer.toJson(world2)).deep.equal(json);
+  });
 });

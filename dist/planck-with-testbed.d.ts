@@ -2201,6 +2201,98 @@ declare class BroadPhase {
     queryCallback: (proxyId: number) => boolean;
 }
 
+/**
+ * A drag pad: a static slab in a world that slows dynamic bodies sliding over
+ * it. At the start of every step, a body whose center is over the pad and low
+ * enough gets a force at its center, opposite to and proportional to its
+ * horizontal velocity. So a body in the zone slows down step by step, while a
+ * body outside the zone keeps its velocity.
+ *
+ * The pad's slab is an ordinary static body with one box fixture, so it is
+ * serialized with the rest of the world. The pad's rule is serialized with it
+ * too, so a world that is saved and read back keeps decelerating.
+ */
+interface DragPadDef {
+    /** Center of the pad, in world coordinates. Default `{ x: 0, y: 0 }`. */
+    center?: Vec2Value;
+    /** Half width of the pad's slab. Default `3`. */
+    halfWidth?: number;
+    /** Half height of the pad's slab. Default `0.2`. */
+    halfHeight?: number;
+    /**
+     * Fraction of a body's horizontal velocity turned into an opposing force each
+     * step. Default `0.8`. A coefficient of 0 applies no force, so a body over the
+     * pad keeps its velocity.
+     */
+    coefficient?: number;
+    /**
+     * How far above the pad's top surface a body's center still counts as over
+     * the pad. Default `0.5`, so with a slab of half height 0.2 the zone reaches
+     * y = 0.7, just above a cargo box resting on the slab.
+     */
+    captureHeight?: number;
+    /** Friction of the pad's slab. Default `0`. */
+    friction?: number;
+    /** Restitution (elasticity) of the pad's slab. Default `0`. */
+    restitution?: number;
+}
+/** Defaults for the fields of {@link DragPadDef}. */
+declare const DragPadDefDefault: {
+    center: Vec2;
+    halfWidth: number;
+    halfHeight: number;
+    coefficient: number;
+    captureHeight: number;
+    friction: number;
+    restitution: number;
+};
+/**
+ * Slows dynamic bodies over a static slab, in proportion to their horizontal
+ * velocity.
+ *
+ * To create a pad use {@link World.createDragPad}. A pad made that way, or one
+ * read back by deserializing its world, applies its rule at the start of every
+ * step of that world.
+ */
+declare class DragPad {
+    /** @hidden */
+    static readonly TYPE: "drag-pad";
+    /** The static body that is the pad's slab; it is in the world's body list. */
+    readonly body: Body;
+    /** Center of the pad. */
+    readonly center: Vec2;
+    /** Half width of the pad's slab. */
+    readonly halfWidth: number;
+    /** Half height of the pad's slab. */
+    readonly halfHeight: number;
+    /** Fraction of horizontal velocity turned into an opposing force each step. */
+    readonly coefficient: number;
+    /** How far above the pad's top surface a body's center still counts as over it. */
+    readonly captureHeight: number;
+    /** @hidden */
+    constructor(world: World, def?: DragPadDef, body?: Body);
+    /** The left edge of the pad's zone; a body's center must be to the right of it. */
+    getLowerX(): number;
+    /** The right edge of the pad's zone; a body's center must be to the left of it. */
+    getUpperX(): number;
+    /** The height below which a body's center counts as over the pad. */
+    getUpperY(): number;
+    /** Is `point`, a body's center, over the pad and low enough to be slowed? */
+    contains(point: Vec2Value): boolean;
+    /**
+     * Applies the deceleration rule for one step, before the world integrates
+     * forces. Bodies outside the zone are left alone; with a coefficient of 0 no
+     * force is applied, so a body over the pad keeps its velocity.
+     */
+    apply(): void;
+    /** Removes the pad and its slab from its world. */
+    destroy(): void;
+    /** @hidden */
+    _serialize(): object;
+    /** @hidden */
+    static _deserialize(data: any, world: World, restore: (classHint: any, obj: any, context: any) => any): DragPad;
+}
+
 interface WorldDef {
     /** [default: { x : 0, y : 0}] */
     gravity?: Vec2Value;
@@ -2280,6 +2372,8 @@ declare class World {
     /** @internal */ m_positionIterations: number;
     /** @internal */ m_t: number;
     /** @internal */ m_step_callback: ((world: World) => unknown)[];
+    /** @internal */ m_dragPadList: DragPad[];
+    /** @internal */ m_dragPadCount: number;
     /** @internal */ _listeners: {
         [key: string]: any[];
     };
@@ -2458,6 +2552,25 @@ declare class World {
     destroyJoint(joint: Joint): void;
     /** @internal */
     s_step: TimeStep;
+    /**
+     * Creates a drag pad: a static slab that slows dynamic bodies sliding over it,
+     * by applying a force at their centers opposite to and proportional to their
+     * horizontal velocity at the start of each step.
+     *
+     * The pad's slab is created in this world and serialized with it, and so is
+     * the pad's rule; a deserialized world has the same pads.
+     */
+    createDragPad(def?: DragPadDef): DragPad;
+    /**
+     * Removes a drag pad and its slab from this world.
+     */
+    destroyDragPad(pad: DragPad): void;
+    /** @internal */
+    _addDragPad(pad: DragPad): void;
+    /**
+     * Get the drag pads in this world.
+     */
+    getDragPadList(): DragPad[];
     /**
      * Take a time step. This performs collision detection, integration, and
      * constraint solution.
@@ -5042,6 +5155,10 @@ type planck_DistanceOutput = DistanceOutput;
 declare const planck_DistanceOutput: typeof DistanceOutput;
 type planck_DistanceProxy = DistanceProxy;
 declare const planck_DistanceProxy: typeof DistanceProxy;
+type planck_DragPad = DragPad;
+declare const planck_DragPad: typeof DragPad;
+type planck_DragPadDef = DragPadDef;
+declare const planck_DragPadDefDefault: typeof DragPadDefDefault;
 type planck_DynamicTree<T> = DynamicTree<T>;
 declare const planck_DynamicTree: typeof DynamicTree;
 type planck_DynamicTreeQueryCallback = DynamicTreeQueryCallback;
@@ -5190,8 +5307,8 @@ declare const planck_stats: typeof stats;
 declare const planck_testOverlap: typeof testOverlap;
 declare const planck_testbed: typeof testbed;
 declare namespace planck {
-  export { planck_AABB as AABB, planck_Body as Body, BoxShape as Box, planck_BoxShape as BoxShape, planck_BroadPhase as BroadPhase, ChainShape as Chain, planck_ChainShape as ChainShape, CircleShape as Circle, planck_CircleShape as CircleShape, planck_ClipVertex as ClipVertex, planck_CollideCircles as CollideCircles, planck_CollideEdgeCircle as CollideEdgeCircle, planck_CollideEdgePolygon as CollideEdgePolygon, planck_CollidePolygonCircle as CollidePolygonCircle, planck_CollidePolygons as CollidePolygons, planck_Contact as Contact, planck_ContactEdge as ContactEdge, planck_ContactFeatureType as ContactFeatureType, planck_ContactID as ContactID, planck_ContactImpulse as ContactImpulse, planck_DataDriver as DataDriver, planck_Distance as Distance, planck_DistanceInput as DistanceInput, planck_DistanceJoint as DistanceJoint, planck_DistanceOutput as DistanceOutput, planck_DistanceProxy as DistanceProxy, planck_DynamicTree as DynamicTree, EdgeShape as Edge, planck_EdgeShape as EdgeShape, planck_Fixture as Fixture, planck_FixtureProxy as FixtureProxy, planck_FrictionJoint as FrictionJoint, planck_GearJoint as GearJoint, planck_Joint as Joint, planck_JointEdge as JointEdge, planck_Manifold as Manifold, planck_ManifoldPoint as ManifoldPoint, planck_ManifoldType as ManifoldType, planck_Mat22 as Mat22, planck_Mat33 as Mat33, math as Math, planck_MotorJoint as MotorJoint, planck_MouseJoint as MouseJoint, planck_PointState as PointState, PolygonShape as Polygon, planck_PolygonShape as PolygonShape, planck_PrismaticJoint as PrismaticJoint, planck_PulleyJoint as PulleyJoint, planck_RevoluteJoint as RevoluteJoint, planck_RopeJoint as RopeJoint, planck_Rot as Rot, planck_Serializer as Serializer, planck_Settings as Settings, planck_SettingsInternal as SettingsInternal, planck_Shape as Shape, planck_ShapeCast as ShapeCast, planck_ShapeCastInput as ShapeCastInput, planck_ShapeCastOutput as ShapeCastOutput, planck_SimplexCache as SimplexCache, planck_Solver as Solver, planck_Sweep as Sweep, planck_TOIInput as TOIInput, planck_TOIOutput as TOIOutput, planck_TOIOutputState as TOIOutputState, planck_Testbed as Testbed, planck_TimeOfImpact as TimeOfImpact, planck_TimeStep as TimeStep, planck_Transform as Transform, planck_TreeNode as TreeNode, planck_Vec2 as Vec2, planck_Vec3 as Vec3, planck_VelocityConstraintPoint as VelocityConstraintPoint, planck_WeldJoint as WeldJoint, planck_WheelJoint as WheelJoint, planck_World as World, planck_WorldManifold as WorldManifold, planck_clipSegmentToLine as clipSegmentToLine, planck_getPointStates as getPointStates, planck_internal as internal, planck_mixFriction as mixFriction, planck_mixRestitution as mixRestitution, planck_stats as stats, planck_testOverlap as testOverlap, planck_testbed as testbed };
-  export type { planck_AABBValue as AABBValue, planck_ActiveKeys as ActiveKeys, planck_BodyDef as BodyDef, planck_BodyType as BodyType, planck_ClassName as ClassName, planck_DataDriverListener as DataDriverListener, planck_DataType as DataType, planck_DistanceJointDef as DistanceJointDef, planck_DistanceJointOpt as DistanceJointOpt, planck_DynamicTreeQueryCallback as DynamicTreeQueryCallback, planck_EvaluateFunction as EvaluateFunction, planck_FixtureDef as FixtureDef, planck_FixtureOpt as FixtureOpt, planck_FrictionJointDef as FrictionJointDef, planck_FrictionJointOpt as FrictionJointOpt, planck_GearJointDef as GearJointDef, planck_GearJointOpt as GearJointOpt, planck_JointDef as JointDef, planck_JointOpt as JointOpt, planck_KEY as KEY, planck_MassData as MassData, planck_MotorJointDef as MotorJointDef, planck_MotorJointOpt as MotorJointOpt, planck_MouseJointDef as MouseJointDef, planck_MouseJointOpt as MouseJointOpt, planck_ObjectType as ObjectType, planck_PrismaticJointDef as PrismaticJointDef, planck_PrismaticJointOpt as PrismaticJointOpt, planck_PulleyJointDef as PulleyJointDef, planck_PulleyJointOpt as PulleyJointOpt, planck_RayCastCallback as RayCastCallback, planck_RayCastInput as RayCastInput, planck_RayCastOutput as RayCastOutput, planck_RevoluteJointDef as RevoluteJointDef, planck_RevoluteJointOpt as RevoluteJointOpt, planck_RopeJointDef as RopeJointDef, planck_RopeJointOpt as RopeJointOpt, planck_RotValue as RotValue, planck_SerializedType as SerializedType, planck_SerializerOptions as SerializerOptions, planck_ShapeType as ShapeType, planck_Style as Style, planck_TestbedCallback as TestbedCallback, planck_TestbedFactoryOptions as TestbedFactoryOptions, planck_TestbedInterface as TestbedInterface, planck_TestbedMountOptions as TestbedMountOptions, planck_TransformValue as TransformValue, planck_Vec2Value as Vec2Value, planck_Vec3Value as Vec3Value, planck_WeldJointDef as WeldJointDef, planck_WeldJointOpt as WeldJointOpt, planck_WheelJointDef as WheelJointDef, planck_WheelJointOpt as WheelJointOpt, planck_WorldAABBQueryCallback as WorldAABBQueryCallback, planck_WorldDef as WorldDef, planck_WorldRayCastCallback as WorldRayCastCallback };
+  export { planck_AABB as AABB, planck_Body as Body, BoxShape as Box, planck_BoxShape as BoxShape, planck_BroadPhase as BroadPhase, ChainShape as Chain, planck_ChainShape as ChainShape, CircleShape as Circle, planck_CircleShape as CircleShape, planck_ClipVertex as ClipVertex, planck_CollideCircles as CollideCircles, planck_CollideEdgeCircle as CollideEdgeCircle, planck_CollideEdgePolygon as CollideEdgePolygon, planck_CollidePolygonCircle as CollidePolygonCircle, planck_CollidePolygons as CollidePolygons, planck_Contact as Contact, planck_ContactEdge as ContactEdge, planck_ContactFeatureType as ContactFeatureType, planck_ContactID as ContactID, planck_ContactImpulse as ContactImpulse, planck_DataDriver as DataDriver, planck_Distance as Distance, planck_DistanceInput as DistanceInput, planck_DistanceJoint as DistanceJoint, planck_DistanceOutput as DistanceOutput, planck_DistanceProxy as DistanceProxy, planck_DragPad as DragPad, planck_DragPadDefDefault as DragPadDefDefault, planck_DynamicTree as DynamicTree, EdgeShape as Edge, planck_EdgeShape as EdgeShape, planck_Fixture as Fixture, planck_FixtureProxy as FixtureProxy, planck_FrictionJoint as FrictionJoint, planck_GearJoint as GearJoint, planck_Joint as Joint, planck_JointEdge as JointEdge, planck_Manifold as Manifold, planck_ManifoldPoint as ManifoldPoint, planck_ManifoldType as ManifoldType, planck_Mat22 as Mat22, planck_Mat33 as Mat33, math as Math, planck_MotorJoint as MotorJoint, planck_MouseJoint as MouseJoint, planck_PointState as PointState, PolygonShape as Polygon, planck_PolygonShape as PolygonShape, planck_PrismaticJoint as PrismaticJoint, planck_PulleyJoint as PulleyJoint, planck_RevoluteJoint as RevoluteJoint, planck_RopeJoint as RopeJoint, planck_Rot as Rot, planck_Serializer as Serializer, planck_Settings as Settings, planck_SettingsInternal as SettingsInternal, planck_Shape as Shape, planck_ShapeCast as ShapeCast, planck_ShapeCastInput as ShapeCastInput, planck_ShapeCastOutput as ShapeCastOutput, planck_SimplexCache as SimplexCache, planck_Solver as Solver, planck_Sweep as Sweep, planck_TOIInput as TOIInput, planck_TOIOutput as TOIOutput, planck_TOIOutputState as TOIOutputState, planck_Testbed as Testbed, planck_TimeOfImpact as TimeOfImpact, planck_TimeStep as TimeStep, planck_Transform as Transform, planck_TreeNode as TreeNode, planck_Vec2 as Vec2, planck_Vec3 as Vec3, planck_VelocityConstraintPoint as VelocityConstraintPoint, planck_WeldJoint as WeldJoint, planck_WheelJoint as WheelJoint, planck_World as World, planck_WorldManifold as WorldManifold, planck_clipSegmentToLine as clipSegmentToLine, planck_getPointStates as getPointStates, planck_internal as internal, planck_mixFriction as mixFriction, planck_mixRestitution as mixRestitution, planck_stats as stats, planck_testOverlap as testOverlap, planck_testbed as testbed };
+  export type { planck_AABBValue as AABBValue, planck_ActiveKeys as ActiveKeys, planck_BodyDef as BodyDef, planck_BodyType as BodyType, planck_ClassName as ClassName, planck_DataDriverListener as DataDriverListener, planck_DataType as DataType, planck_DistanceJointDef as DistanceJointDef, planck_DistanceJointOpt as DistanceJointOpt, planck_DragPadDef as DragPadDef, planck_DynamicTreeQueryCallback as DynamicTreeQueryCallback, planck_EvaluateFunction as EvaluateFunction, planck_FixtureDef as FixtureDef, planck_FixtureOpt as FixtureOpt, planck_FrictionJointDef as FrictionJointDef, planck_FrictionJointOpt as FrictionJointOpt, planck_GearJointDef as GearJointDef, planck_GearJointOpt as GearJointOpt, planck_JointDef as JointDef, planck_JointOpt as JointOpt, planck_KEY as KEY, planck_MassData as MassData, planck_MotorJointDef as MotorJointDef, planck_MotorJointOpt as MotorJointOpt, planck_MouseJointDef as MouseJointDef, planck_MouseJointOpt as MouseJointOpt, planck_ObjectType as ObjectType, planck_PrismaticJointDef as PrismaticJointDef, planck_PrismaticJointOpt as PrismaticJointOpt, planck_PulleyJointDef as PulleyJointDef, planck_PulleyJointOpt as PulleyJointOpt, planck_RayCastCallback as RayCastCallback, planck_RayCastInput as RayCastInput, planck_RayCastOutput as RayCastOutput, planck_RevoluteJointDef as RevoluteJointDef, planck_RevoluteJointOpt as RevoluteJointOpt, planck_RopeJointDef as RopeJointDef, planck_RopeJointOpt as RopeJointOpt, planck_RotValue as RotValue, planck_SerializedType as SerializedType, planck_SerializerOptions as SerializerOptions, planck_ShapeType as ShapeType, planck_Style as Style, planck_TestbedCallback as TestbedCallback, planck_TestbedFactoryOptions as TestbedFactoryOptions, planck_TestbedInterface as TestbedInterface, planck_TestbedMountOptions as TestbedMountOptions, planck_TransformValue as TransformValue, planck_Vec2Value as Vec2Value, planck_Vec3Value as Vec3Value, planck_WeldJointDef as WeldJointDef, planck_WeldJointOpt as WeldJointOpt, planck_WheelJointDef as WheelJointDef, planck_WheelJointOpt as WheelJointOpt, planck_WorldAABBQueryCallback as WorldAABBQueryCallback, planck_WorldDef as WorldDef, planck_WorldRayCastCallback as WorldRayCastCallback };
 }
 
 /**
@@ -5200,5 +5317,5 @@ declare namespace planck {
  */
 declare const StageTestbed: new () => unknown;
 
-export { AABB, Body, BoxShape as Box, BoxShape, BroadPhase, ChainShape as Chain, ChainShape, CircleShape as Circle, CircleShape, ClipVertex, CollideCircles, CollideEdgeCircle, CollideEdgePolygon, CollidePolygonCircle, CollidePolygons, Contact, ContactEdge, ContactFeatureType, ContactID, ContactImpulse, DataDriver, Distance, DistanceInput, DistanceJoint, DistanceOutput, DistanceProxy, DynamicTree, EdgeShape as Edge, EdgeShape, Fixture, FixtureProxy, FrictionJoint, GearJoint, Joint, JointEdge, Manifold, ManifoldPoint, ManifoldType, Mat22, Mat33, math as Math, MotorJoint, MouseJoint, PointState, PolygonShape as Polygon, PolygonShape, PrismaticJoint, PulleyJoint, RevoluteJoint, RopeJoint, Rot, Serializer, Settings, SettingsInternal, Shape, ShapeCast, ShapeCastInput, ShapeCastOutput, SimplexCache, Solver, StageTestbed, Sweep, TOIInput, TOIOutput, TOIOutputState, Testbed, TimeOfImpact, TimeStep, Transform, TreeNode, Vec2, Vec3, VelocityConstraintPoint, WeldJoint, WheelJoint, World, WorldManifold, clipSegmentToLine, planck as default, getPointStates, internal, mixFriction, mixRestitution, stats, testOverlap, testbed };
-export type { AABBValue, ActiveKeys, BodyDef, BodyType, ClassName, DataDriverListener, DataType, DistanceJointDef, DistanceJointOpt, DynamicTreeQueryCallback, EvaluateFunction, FixtureDef, FixtureOpt, FrictionJointDef, FrictionJointOpt, GearJointDef, GearJointOpt, JointDef, JointOpt, KEY, MassData, MotorJointDef, MotorJointOpt, MouseJointDef, MouseJointOpt, ObjectType, PrismaticJointDef, PrismaticJointOpt, PulleyJointDef, PulleyJointOpt, RayCastCallback, RayCastInput, RayCastOutput, RevoluteJointDef, RevoluteJointOpt, RopeJointDef, RopeJointOpt, RotValue, SerializedType, SerializerOptions, ShapeType, Style, TestbedCallback, TestbedFactoryOptions, TestbedInterface, TestbedMountOptions, TransformValue, Vec2Value, Vec3Value, WeldJointDef, WeldJointOpt, WheelJointDef, WheelJointOpt, WorldAABBQueryCallback, WorldDef, WorldRayCastCallback };
+export { AABB, Body, BoxShape as Box, BoxShape, BroadPhase, ChainShape as Chain, ChainShape, CircleShape as Circle, CircleShape, ClipVertex, CollideCircles, CollideEdgeCircle, CollideEdgePolygon, CollidePolygonCircle, CollidePolygons, Contact, ContactEdge, ContactFeatureType, ContactID, ContactImpulse, DataDriver, Distance, DistanceInput, DistanceJoint, DistanceOutput, DistanceProxy, DragPad, DragPadDefDefault, DynamicTree, EdgeShape as Edge, EdgeShape, Fixture, FixtureProxy, FrictionJoint, GearJoint, Joint, JointEdge, Manifold, ManifoldPoint, ManifoldType, Mat22, Mat33, math as Math, MotorJoint, MouseJoint, PointState, PolygonShape as Polygon, PolygonShape, PrismaticJoint, PulleyJoint, RevoluteJoint, RopeJoint, Rot, Serializer, Settings, SettingsInternal, Shape, ShapeCast, ShapeCastInput, ShapeCastOutput, SimplexCache, Solver, StageTestbed, Sweep, TOIInput, TOIOutput, TOIOutputState, Testbed, TimeOfImpact, TimeStep, Transform, TreeNode, Vec2, Vec3, VelocityConstraintPoint, WeldJoint, WheelJoint, World, WorldManifold, clipSegmentToLine, planck as default, getPointStates, internal, mixFriction, mixRestitution, stats, testOverlap, testbed };
+export type { AABBValue, ActiveKeys, BodyDef, BodyType, ClassName, DataDriverListener, DataType, DistanceJointDef, DistanceJointOpt, DragPadDef, DynamicTreeQueryCallback, EvaluateFunction, FixtureDef, FixtureOpt, FrictionJointDef, FrictionJointOpt, GearJointDef, GearJointOpt, JointDef, JointOpt, KEY, MassData, MotorJointDef, MotorJointOpt, MouseJointDef, MouseJointOpt, ObjectType, PrismaticJointDef, PrismaticJointOpt, PulleyJointDef, PulleyJointOpt, RayCastCallback, RayCastInput, RayCastOutput, RevoluteJointDef, RevoluteJointOpt, RopeJointDef, RopeJointOpt, RotValue, SerializedType, SerializerOptions, ShapeType, Style, TestbedCallback, TestbedFactoryOptions, TestbedInterface, TestbedMountOptions, TransformValue, Vec2Value, Vec3Value, WeldJointDef, WeldJointOpt, WheelJointDef, WheelJointOpt, WorldAABBQueryCallback, WorldDef, WorldRayCastCallback };

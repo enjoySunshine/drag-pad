@@ -17,6 +17,7 @@ import { Contact } from "./Contact";
 import { AABBValue, RayCastInput, RayCastOutput } from "../collision/AABB";
 import { Fixture, FixtureProxy } from "./Fixture";
 import { Manifold } from "../collision/Manifold";
+import { DragPad, DragPadDef } from "./DragPad";
 
 /** @internal */ const _ASSERT = typeof ASSERT === "undefined" ? false : ASSERT;
 /** @internal */ const _CONSTRUCTOR_FACTORY = typeof CONSTRUCTOR_FACTORY === "undefined" ? false : CONSTRUCTOR_FACTORY;
@@ -128,6 +129,9 @@ export class World {
 
   /** @internal */ m_step_callback: ((world: World) => unknown)[];
 
+  /** @internal */ m_dragPadList: DragPad[];
+  /** @internal */ m_dragPadCount: number;
+
   // TODO
   /** @internal */ _listeners: {
     [key: string]: any[];
@@ -185,6 +189,9 @@ export class World {
     this.m_t = 0;
 
     this.m_step_callback = [];
+
+    this.m_dragPadList = [];
+    this.m_dragPadCount = 0;
   }
 
   /** @hidden */
@@ -203,11 +210,21 @@ export class World {
       }
     }
 
-    return {
+    // only present for worlds that have pads, so a world without one serializes
+    // exactly as it did before pads existed
+    const data: any = {
       gravity: this.m_gravity,
       bodies,
       joints,
     };
+    if (this.m_dragPadList.length > 0) {
+      const dragPads = [];
+      for (let i = 0; i < this.m_dragPadList.length; i++) {
+        dragPads.push(this.m_dragPadList[i]);
+      }
+      data.dragPads = dragPads;
+    }
+    return data;
   }
 
   /** @hidden */
@@ -227,6 +244,12 @@ export class World {
     if (data.joints) {
       for (let i = data.joints.length - 1; i >= 0; i--) {
         world.createJoint(restore(Joint, data.joints[i], world));
+      }
+    }
+
+    if (data.dragPads) {
+      for (let i = data.dragPads.length - 1; i >= 0; i--) {
+        restore(DragPad, data.dragPads[i], world);
       }
     }
 
@@ -645,6 +668,15 @@ export class World {
 
     b.m_destroyed = true;
 
+    // A pad whose slab is destroyed with the pad still in the world stops
+    // slowing bodies; the pad itself goes with the slab.
+    for (let i = this.m_dragPadList.length - 1; i >= 0; i--) {
+      if (this.m_dragPadList[i].body === b) {
+        this.m_dragPadList.splice(i, 1);
+      }
+    }
+    this.m_dragPadCount = this.m_dragPadList.length;
+
     --this.m_bodyCount;
 
     this.publish("remove-body", b);
@@ -797,6 +829,45 @@ export class World {
   s_step: TimeStep; // reuse
 
   /**
+   * Creates a drag pad: a static slab that slows dynamic bodies sliding over it,
+   * by applying a force at their centers opposite to and proportional to their
+   * horizontal velocity at the start of each step.
+   *
+   * The pad's slab is created in this world and serialized with it, and so is
+   * the pad's rule; a deserialized world has the same pads.
+   */
+  createDragPad(def: DragPadDef = {}): DragPad {
+    return new DragPad(this, def);
+  }
+
+  /**
+   * Removes a drag pad and its slab from this world.
+   */
+  destroyDragPad(pad: DragPad): void {
+    const index = this.m_dragPadList.indexOf(pad);
+    if (index >= 0) {
+      this.m_dragPadList.splice(index, 1);
+      this.m_dragPadCount = this.m_dragPadList.length;
+    }
+    // destroyBody also drops any pad left on this slab; the slab is a body of
+    // this world, and removing it completes the pad's removal
+    this.destroyBody(pad.body);
+  }
+
+  /** @internal */
+  _addDragPad(pad: DragPad): void {
+    this.m_dragPadList.push(pad);
+    this.m_dragPadCount = this.m_dragPadList.length;
+  }
+
+  /**
+   * Get the drag pads in this world.
+   */
+  getDragPadList(): DragPad[] {
+    return this.m_dragPadList.slice();
+  }
+
+  /**
    * Take a time step. This performs collision detection, integration, and
    * constraint solution.
    *
@@ -806,6 +877,11 @@ export class World {
    */
   step(timeStep: number, velocityIterations?: number, positionIterations?: number): void {
     this.publish("pre-step", timeStep);
+
+    // drag pads act at the start of the step, before forces are integrated
+    for (let i = 0; i < this.m_dragPadList.length; i++) {
+      this.m_dragPadList[i].apply();
+    }
 
     if ((velocityIterations | 0) !== velocityIterations) {
       // TODO: remove this in future

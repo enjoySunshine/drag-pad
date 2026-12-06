@@ -3,6 +3,7 @@ import { Body } from "../dynamics/Body";
 import { Joint } from "../dynamics/Joint";
 import { Fixture } from "../dynamics/Fixture";
 import { Shape } from "../collision/Shape";
+import { DragPad } from "../dynamics/DragPad";
 import { Vec2 } from "../common/Vec2";
 import { Vec3 } from "../common/Vec3";
 import { ChainShape } from "../collision/shape/ChainShape";
@@ -31,6 +32,7 @@ const SERIALIZE_REF_TYPES = {
   "Joint": Joint,
   "Fixture": Fixture,
   "Shape": Shape,
+  "DragPad": DragPad,
 };
 
 // For deserializing reference objects by reference type
@@ -42,6 +44,7 @@ const DESERIALIZE_BY_REF_TYPE = {
   "Joint": Joint,
   "Fixture": Fixture,
   "Shape": Shape,
+  "DragPad": DragPad,
 };
 
 // For deserializing data objects by type field
@@ -65,6 +68,7 @@ const DESERIALIZE_BY_TYPE_FIELD = {
   [RopeJoint.TYPE]: RopeJoint,
   [WeldJoint.TYPE]: WeldJoint,
   [WheelJoint.TYPE]: WheelJoint,
+  [DragPad.TYPE]: DragPad,
 };
 
 // dummy types
